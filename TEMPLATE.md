@@ -1,6 +1,6 @@
-# Unity_TemplateRepo
-Unity6 テンプレートリポジトリ
-Windows ビルド・インストーラー作成・WebGL デプロイ・Discord 通知を自動化する Actions つきです。
+# Unity リリース自動化テンプレート
+
+Unity プロジェクトの Windows ビルド・インストーラー作成・WebGL デプロイ・Discord 通知を自動化する GitHub Actions テンプレートです。
 
 ## ディレクトリ構成
 
@@ -30,7 +30,7 @@ Windows ビルド・インストーラー作成・WebGL デプロイ・Discord �
 
 ### 1. プロジェクト設定
 
-`.github/project.yml` を編集します。**このファイルだけ触れば基本的な設定は完了します。**
+リリースに関する基本設定は `.github/project.yml` へまとめています。
 
 ```yaml
 # 表示名（スタートメニュー・通知）日本語可
@@ -47,7 +47,7 @@ system_requirements: "Windows 10 / 11 (64-bit)"
 workflow_display_name: "My Game"
 ```
 
-> `app_name` には日本語を使えます。インストーラーのスタートメニュー・ショートカット表示名に使われます（例：原神 → `原神`、実行ファイルは `Genshin.exe`）。
+> `app_name` には日本語を使えます。インストーラーのスタートメニュー・ショートカット表示名に使われます（例：表示名 `サンプルゲーム`、実行ファイル `SampleGame.exe`）。
 > `app_exe_name` は ASCII のみにしてください。
 
 ### 2. GitHub Secrets の設定

@@ -1,17 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalize detected text files to LF in both the repository and working tree.
+* text=auto eol=lf
 
-# Force LF line endings
-*.unity text eol=lf
-*.asset text eol=lf
-*.meta text eol=lf
-*.prefab text eol=lf
-*.mat text eol=lf
-*.controller text eol=lf
-*.anim text eol=lf
-*.csproj text eol=lf
-*.sln text eol=lf
-*.yml text eol=lf
+# Keep Windows command scripts in their conventional working-tree format.
+*.bat text eol=crlf
+*.cmd text eol=crlf
 
 # Exclude TextMesh Pro files from language statistics
 "Assets/TextMesh Pro/**" linguist-generated=true linguist-vendored=true
