@@ -1,20 +1,27 @@
-# Normalize detected text files to LF in both the repository and working tree.
+# テキストは Git 内・作業ツリーとも LF。Windows のコマンドスクリプトだけ CRLF。
 * text=auto eol=lf
-
-# Keep Windows command scripts in their conventional working-tree format.
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-# Exclude TextMesh Pro files from language statistics
-"Assets/TextMesh Pro/**" linguist-generated=true linguist-vendored=true
+# 常にテキストの Unity メタデータ・JSON。シーンや .asset はバイナリもあるので自動判定する。
+*.meta text eol=lf
+*.asmdef text eol=lf
+*.asmref text eol=lf
+*.inputactions text eol=lf
 
-# Git LFS Tracking
-# Fonts
-Assets/Fonts/** filter=lfs diff=lfs merge=lfs -text
+# Unity が取り込む TextMesh Pro の同梱資産を言語統計から外す。
+"**/Assets/TextMesh Pro/**" linguist-generated=true linguist-vendored=true
+
+# Git LFS。配置先によらず、実ファイルを拡張子で指定する。
+# フォント。ライセンス文書と .meta は通常の Git で管理する。
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
+*.ttc filter=lfs diff=lfs merge=lfs -text
+*.otc filter=lfs diff=lfs merge=lfs -text
+*.woff filter=lfs diff=lfs merge=lfs -text
+*.woff2 filter=lfs diff=lfs merge=lfs -text
 
-# Images
+# 画像・テクスチャ
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpeg filter=lfs diff=lfs merge=lfs -text
@@ -22,25 +29,23 @@ Assets/Fonts/** filter=lfs diff=lfs merge=lfs -text
 *.psd filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text
 
-# 3D Models
+# 3D モデル
 *.fbx filter=lfs diff=lfs merge=lfs -text
 *.obj filter=lfs diff=lfs merge=lfs -text
 *.blend filter=lfs diff=lfs merge=lfs -text
 
-# Audio
+# 音声・動画
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.ogg filter=lfs diff=lfs merge=lfs -text
-
-# Video
 *.mp4 filter=lfs diff=lfs merge=lfs -text
 *.mov filter=lfs diff=lfs merge=lfs -text
 
-# Compiled Libraries (DLLs, etc.)
+# コンパイル済みライブラリ
 *.dll filter=lfs diff=lfs merge=lfs -text
 *.so filter=lfs diff=lfs merge=lfs -text
 *.bundle filter=lfs diff=lfs merge=lfs -text
 *.a filter=lfs diff=lfs merge=lfs -text
 
-# .github/index/ の画像アセットのみ LFS 対象外
+# OGP・favicon は Pages ジョブが通常の checkout で取得する。
 .github/index/*.png -filter -diff -merge -text
