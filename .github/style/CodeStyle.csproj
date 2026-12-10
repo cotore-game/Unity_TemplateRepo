@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UnityProjectPath Condition="'$(UnityProjectPath)' == ''">.</UnityProjectPath>
+    <AssetsRoot>../../$(UnityProjectPath)/Assets</AssetsRoot>
+  </PropertyGroup>
+  <!-- dotnet format がソースを検査するためのプロジェクト。ゲームのコンパイルはビルドワークフローで行う。 -->
+  <ItemGroup>
+    <Compile Include="$(AssetsRoot)/**/*.cs"
+             Exclude="$(AssetsRoot)/**/Packages/**/*.cs;$(AssetsRoot)/**/ThirdParty/**/*.cs;$(AssetsRoot)/**/Thirdparty/**/*.cs;$(AssetsRoot)/**/Plugins/**/*.cs;$(AssetsRoot)/**/TextMesh Pro/**/*.cs;$(AssetsRoot)/**/TutorialInfo/**/*.cs;$(AssetsRoot)/**/Unity.VisualScripting.Generated/**/*.cs" />
+  </ItemGroup>
+</Project>

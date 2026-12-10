@@ -1,0 +1,37 @@
+name: Check Project
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    name: Unity project metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/check-project.py
+
+  csharp-style:
+    name: C# Style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Read Unity project path
+        id: project
+        run: python3 .github/scripts/check-project.py --path-only >> "$GITHUB_OUTPUT"
+      - name: Restore source-only style project
+        run: dotnet restore .github/style/CodeStyle.csproj
+      - name: Check formatting and code style
+        env:
+          UnityProjectPath: ${{ steps.project.outputs.project_path }}
+        run: |
+          dotnet format whitespace .github/style/CodeStyle.csproj --no-restore --verify-no-changes
+          dotnet format style .github/style/CodeStyle.csproj --no-restore --verify-no-changes --severity warn --diagnostics IDE0011 IDE0040 IDE0049 IDE1006
