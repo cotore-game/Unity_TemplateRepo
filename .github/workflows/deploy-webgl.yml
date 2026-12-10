@@ -1,49 +1,63 @@
-name: Deploy WebGL to GitHub Pages
+name: Internal - Build and Deploy GitHub Pages
 
 on:
   workflow_call:
     inputs:
-      unity-artifact-name:
-        description: 'Unity build artifact name to download'
+      project-path:
         required: true
         type: string
+      unity-version:
+        required: true
+        type: string
+      version-override:
+        type: string
+        default: ''
+      build-name:
+        required: true
+        type: string
+      build-profile:
+        type: string
+        default: ''
+    secrets:
+      UNITY_EMAIL:
+        required: true
+      UNITY_PASSWORD:
+        required: true
+      UNITY_LICENSE:
+        required: true
     outputs:
       page_url:
-        description: 'Deployed GitHub Pages URL'
-        value: ${{ jobs.deploy-webgl.outputs.page_url }}
+        value: ${{ jobs.deploy.outputs.page_url }}
 
 jobs:
-  deploy-webgl:
-    name: Deploy to GitHub Pages
+  build:
+    name: Prepare WebGL for GitHub Pages
     runs-on: ubuntu-latest
-
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-
+    timeout-minutes: 60
     permissions:
       contents: read
-      pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
-
+      pages: read
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Download Unity Build
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: ${{ inputs.unity-artifact-name }}
-          path: build/WebGL
+          lfs: true
 
-      - name: Locate WebGL Build Root
+      - name: Build Unity
+        uses: ./.github/actions/build-unity
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          project-path: ${{ inputs.project-path }}
+          unity-version: ${{ inputs.unity-version }}
+          version-override: ${{ inputs.version-override }}
+          target-platform: WebGL
+          build-name: ${{ inputs.build-name }}
+          build-profile: ${{ inputs.build-profile }}
+          cache-variant: pages-WebGL
+
+      - name: Locate WebGL build root
         run: |
           if [[ -f build/WebGL/index.html ]]; then
             mv build/WebGL pages-root
@@ -57,27 +71,47 @@ jobs:
             mv "$(dirname "${indexes[0]}")" pages-root
           fi
 
-      - name: Inject OGP Meta Tags
+      - name: Set up Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Inject OGP meta tags
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           python3 .github/scripts/inject-ogp.py \
             --meta ".github/index/meta.yml" \
             --index "pages-root/index.html" \
             --assets ".github/index" \
             --out-dir "pages-root" \
-            --repo-url "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+            --repo-url "$PAGES_URL"
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages Artifact
+      # Pages が公開に使う成果物だけをアップロードする。
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: pages-root
+          retention-days: 1
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
       - name: Show Pages URL
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}

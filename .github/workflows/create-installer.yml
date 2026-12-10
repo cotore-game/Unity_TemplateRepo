@@ -1,4 +1,4 @@
-name: Create Installer
+name: Internal - Create Windows Installer
 
 on:
   workflow_call:
@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       unity-artifact-name:
-        description: 'Unity build artifact name to download'
+        description: 'Artifact containing the portable Windows ZIP'
         required: true
         type: string
       app-name:
@@ -32,27 +32,36 @@ on:
         type: string
         default: 'your-org'
     outputs:
-      installer-name:
-        description: 'Installer filename'
-        value: ${{ jobs.create-installer.outputs.installer-name }}
+      artifact-name:
+        description: 'Downloadable installer artifact'
+        value: ${{ jobs.create-installer.outputs.artifact-name }}
 
 jobs:
   create-installer:
     name: Package with Inno Setup
     runs-on: windows-latest
     outputs:
-      installer-name: ${{ steps.set-output.outputs.installer-name }}
+      artifact-name: ${{ steps.set-output.outputs.artifact-name }}
 
     steps:
       # スクリプト・テンプレート取得のためにリポジトリをチェックアウト
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Download Unity Build
+      - name: Download portable Windows ZIP
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.unity-artifact-name }}
-          path: build/StandaloneWindows64/
+          path: portable/
+
+      - name: Extract portable Windows build
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem -LiteralPath portable -File -Filter '*.zip')
+          if ($archives.Count -ne 1) {
+            throw "Expected one portable Windows ZIP."
+          }
+          Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath build/StandaloneWindows64
 
       - name: Install Inno Setup
         shell: powershell
@@ -90,14 +99,21 @@ jobs:
         id: set-output
         shell: bash
         env:
-          APP_EXE_NAME: ${{ inputs.app-exe-name }}
           VERSION: ${{ inputs.version }}
-        run: echo "installer-name=$APP_EXE_NAME-Setup-v$VERSION.exe" >> "$GITHUB_OUTPUT"
+        run: echo "artifact-name=Windows-Installer-$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Upload Installer Artifact
+        id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: installer-v${{ inputs.version }}
+          name: ${{ steps.set-output.outputs.artifact-name }}
           path: installer/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Show installer download link
+        shell: bash
+        env:
+          ARTIFACT: ${{ steps.set-output.outputs.artifact-name }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: echo "Download [$ARTIFACT]($URL)" >> "$GITHUB_STEP_SUMMARY"

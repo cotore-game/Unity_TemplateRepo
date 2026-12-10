@@ -1,181 +1,91 @@
-name: Publish GitHub Release
+name: Internal - Publish GitHub Release
 
 on:
-  push:
-    tags:
-      - 'v*'
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      unity_version:
-        description: 'Unity Editor override (blank uses ProjectVersion.txt)'
+      version:
         type: string
-      player_version:
-        description: 'Player version override (blank uses Unity Player Settings)'
+        required: true
+      app-name:
         type: string
-      release_type:
-        description: 'Release status'
-        type: choice
-        default: Draft
-        options:
-          - Draft
-          - Release
-          - Pre-release
-
-permissions:
-  contents: read
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+        required: true
+      app-exe-name:
+        type: string
+        required: true
+      system-requirements:
+        type: string
+        required: true
+      windows-artifact:
+        type: string
+        required: true
+      installer-artifact:
+        type: string
+        required: true
+      release-type:
+        type: string
+        required: true
 
 jobs:
-  settings:
-    uses: ./.github/workflows/prepare-build.yml
-    with:
-      unity-version: ${{ inputs.unity_version }}
-      player-version: ${{ inputs.player_version }}
-      require-release-version: true
-
-  build-windows:
-    needs: settings
-    uses: ./.github/workflows/build-unity.yml
-    with:
-      project-path: ${{ needs.settings.outputs.project-path }}
-      unity-version: ${{ needs.settings.outputs.unity-version }}
-      version-override: ${{ needs.settings.outputs.version-override }}
-      artifact-version: ${{ needs.settings.outputs.artifact-version }}
-      build-name: ${{ needs.settings.outputs.build-name }}
-      target-platform: StandaloneWindows64
-      artifact-label: Windows
-    secrets:
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-  installer:
-    needs: [settings, build-windows]
-    uses: ./.github/workflows/create-installer.yml
-    with:
-      version: ${{ needs.settings.outputs.player-version }}
-      unity-artifact-name: ${{ needs.build-windows.outputs.artifact-name }}
-      app-name: ${{ needs.settings.outputs.app-name }}
-      app-exe-name: ${{ needs.settings.outputs.build-name }}
-      app-id: ${{ needs.settings.outputs.app-id }}
-      app-publisher: ${{ needs.settings.outputs.app-publisher }}
-
   release:
     name: Create GitHub Release
-    needs: [settings, build-windows, installer]
     runs-on: ubuntu-latest
+    concurrency:
+      group: unity-release-${{ inputs.version }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: installer-v${{ needs.settings.outputs.player-version }}
+          name: ${{ inputs.installer-artifact }}
           path: release-assets/
 
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.build-windows.outputs.artifact-name }}
-          path: build-windows/
-
-      - name: Package portable Windows ZIP
-        working-directory: build-windows
-        env:
-          BUILD_NAME: ${{ needs.settings.outputs.build-name }}
-          VERSION: ${{ needs.settings.outputs.player-version }}
-        run: zip -r "../release-assets/$BUILD_NAME-v$VERSION-Windows.zip" .
+          name: ${{ inputs.windows-artifact }}
+          path: release-assets/
 
       - name: Publish release
         id: publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.settings.outputs.player-version }}
+          tag_name: v${{ inputs.version }}
           target_commitish: ${{ github.sha }}
-          name: ${{ needs.settings.outputs.app-name }} v${{ needs.settings.outputs.player-version }}
-          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.release_type == 'Draft' }}
-          prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.release_type == 'Pre-release' || github.event_name == 'push' && contains(needs.settings.outputs.player-version, '-') }}
+          name: ${{ inputs.app-name }} v${{ inputs.version }}
+          draft: ${{ inputs.release-type == 'draft' }}
+          prerelease: ${{ inputs.release-type == 'prerelease' }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            ## ${{ needs.settings.outputs.app-name }} v${{ needs.settings.outputs.player-version }}
+            ## ${{ inputs.app-name }} v${{ inputs.version }}
 
             ### インストール方法
 
             #### インストーラー版（推奨）
-            1. `${{ needs.settings.outputs.build-name }}-Setup-v${{ needs.settings.outputs.player-version }}.exe` をダウンロード
+            1. `${{ inputs.app-exe-name }}-Setup-v${{ inputs.version }}.exe` をダウンロード
             2. ファイルを実行してウィザードに従ってインストール
-            3. スタートメニューの「${{ needs.settings.outputs.app-name }}」から起動
+            3. スタートメニューの「${{ inputs.app-name }}」から起動
 
             #### ポータブル版（ZIP）
-            1. `${{ needs.settings.outputs.build-name }}-v${{ needs.settings.outputs.player-version }}-Windows.zip` をダウンロード
+            1. `${{ inputs.app-exe-name }}-v${{ inputs.version }}-Windows.zip` をダウンロード
             2. 任意の場所に展開
-            3. `${{ needs.settings.outputs.build-name }}.exe` を起動
+            3. `${{ inputs.app-exe-name }}.exe` を起動
 
             ### ビルド情報
             | 項目 | 値 |
             |------|-----|
-            | バージョン | `${{ needs.settings.outputs.player-version }}` |
+            | バージョン | `${{ inputs.version }}` |
             | ビルド番号 | `#${{ github.run_number }}` |
             | コミット | [`${{ github.sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) |
 
             ### 🔧 システム要件
-            - ${{ needs.settings.outputs.system-requirements }}
+            - ${{ inputs.system-requirements }}
           files: |
-            release-assets/${{ needs.settings.outputs.build-name }}-Setup-v${{ needs.settings.outputs.player-version }}.exe
-            release-assets/${{ needs.settings.outputs.build-name }}-v${{ needs.settings.outputs.player-version }}-Windows.zip
+            release-assets/${{ inputs.app-exe-name }}-Setup-v${{ inputs.version }}.exe
+            release-assets/${{ inputs.app-exe-name }}-v${{ inputs.version }}-Windows.zip
 
       - name: Show release URL
         env:
           RELEASE_URL: ${{ steps.publish.outputs.url }}
         run: |
           echo "GitHub Release: $RELEASE_URL" >> "$GITHUB_STEP_SUMMARY"
-
-  build-webgl:
-    needs: settings
-    if: github.event_name == 'push' && needs.settings.outputs.deploy-pages-on-release == 'true'
-    uses: ./.github/workflows/build-unity.yml
-    with:
-      project-path: ${{ needs.settings.outputs.project-path }}
-      unity-version: ${{ needs.settings.outputs.unity-version }}
-      version-override: ${{ needs.settings.outputs.version-override }}
-      artifact-version: ${{ needs.settings.outputs.artifact-version }}
-      build-name: ${{ needs.settings.outputs.build-name }}
-      target-platform: WebGL
-      build-profile: ${{ needs.settings.outputs.pages-profile }}
-      artifact-label: pages-WebGL
-    secrets:
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-  deploy-webgl:
-    needs: build-webgl
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy-webgl.yml
-    with:
-      unity-artifact-name: ${{ needs.build-webgl.outputs.artifact-name }}
-
-  notify:
-    needs: [settings, build-windows, installer, release, build-webgl, deploy-webgl]
-    if: always()
-    permissions:
-      actions: read
-      contents: read
-    uses: ./.github/workflows/notify-discord.yml
-    with:
-      status: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
-      version: ${{ needs.settings.outputs.player-version }}
-      caller-run-id: ${{ github.run_id }}
-      workflow-name: ${{ needs.settings.outputs.workflow-name || github.workflow }}
-      job-name: Publish GitHub Release
-      installer-artifact-name: ${{ needs.installer.result == 'success' && format('installer-v{0}', needs.settings.outputs.player-version) || '' }}
-      windows-artifact-name: ${{ needs.build-windows.outputs.artifact-name }}
-      webgl-artifact-name: ${{ needs.build-webgl.outputs.artifact-name }}
-      pages-url: ${{ needs.deploy-webgl.outputs.page_url }}
-    secrets:
-      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

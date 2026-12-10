@@ -6,23 +6,30 @@
 2. `app_name`（表示名）、`app_exe_name`（拡張子なしの ASCII 実行ファイル名）、`app_id`（インストール先名）、`app_publisher`（発行者）を設定する。Discord の見出しは `workflow_display_name`。
 3. Git LFS をセットアップし、Actions Secrets に `UNITY_EMAIL`、`UNITY_PASSWORD`、`UNITY_LICENSE` を登録する。Discord を使う場合は `DISCORD_WEBHOOK_URL` も登録する。
 
-Pages を使う場合は、リポジトリの Settings → Pages で Source を **GitHub Actions** にする。タグからの Pages 配布を停止する場合は `deploy_pages_on_release` を `false` にする。手動の Pages 配布は引き続き使える。OGP は `.github/index/meta.yml` と `.github/index/icon.png` で設定する。
-
 以前のテンプレートから移行する場合は、`.github/project.yml` の設定値を `.github/project.json` に移す。
 
 ## Actions の使い方
 
-| ワークフロー | 操作と結果 |
+**Actions → ▶ START HERE - Unity Build & Publish → Run workflow** を開く。Windows と WebGL はそれぞれ一つのモードを選び、必要なものを同じ実行に含められる。Windows・WebGL を使わない場合は `Skip` のままにする。
+
+| 入力 | 選んだときの動作 |
 |---|---|
-| **Build for Download** | Windows、unityroom 用 WebGL、macOS から選ぶ。公開処理は行わず、実行画面の Artifacts から取得する。macOS は中の `macOS.tar.gz` も展開する。 |
-| **Deploy to GitHub Pages** | 配信したいブランチで手動実行する。WebGL をビルドし、Summary に公開 URL を表示する。 |
-| **Publish GitHub Release** | `v1.2.3` 形式のタグを push するか、手動実行で公開状態を選ぶ。Windows のインストーラーと ZIP を配布する。タグに接尾辞がある場合はプレリリースにする。 |
-| **Check Project** | PR または手動実行で、Unity の JSON・バージョン・meta・GUID と C# の書式・規約を検査する。 |
+| **Windows output** | `ZIP` はポータブル ZIP。 `ZIP and Installer` は同じビルドから ZIP と Inno Setup インストーラーを作る。 `GitHub Release - …` は両方を作り、選んだ公開状態（下書き・通常公開・プレリリース）で Release に添付する。 |
+| **WebGL output** | `Download for unityroom` は投稿用ビルドをダウンロードできる。 `Deploy to GitHub Pages` は Pages に公開し、Summary に URL を出す。 `Download for unityroom and Deploy to Pages` は両方を行う。 |
+| **Download macOS build** | macOS ビルドを追加する。Actions の成果物を展開し、中の `macOS.tar.gz` も macOS で展開する。 |
+| **Check Unity metadata and C# style** | Unity の設定・meta・GUID と C# の規約を検査する。検査だけでも実行できる。PR でも `CI - Check Project` が自動で動く。 |
+
+**成果物**は実行結果の **Summary → Artifacts** から取得する。Windows の ZIP とインストーラーは別々にダウンロードできる。Actions がダウンロード時に付ける外側の ZIP を展開すると、配布用の `.zip` または `.exe` がある。Pages の公開だけを選んだときは、デプロイ用の一時成果物だけを作る。
 
 - **Unity Editor バージョン**は既定で `ProjectSettings/ProjectVersion.txt`。手動フォームの `unity_version` で、その実行だけ上書きできる。
-- **ゲームのバージョン**は既定で Unity の Project Settings → Player → Version。手動フォームの `player_version` で、その実行だけ上書きできる。タグ実行ではタグのバージョンを使う。明示する場合と GitHub Release を作る場合は `1.2.3` または `1.2.3-beta.1` の形式を使う。
-- **unityroom** は専用の Web Build Profile を Unity で作り、Unity プロジェクトからの相対パスを `unityroom_build_profile` に指定する。Development Build はオフ、Compression Format は Gzip、Decompression Fallback はオフ。Pages でも専用設定を使う場合は `pages_build_profile` に指定する。 [unityroom のビルド手順](https://help.unityroom.com/unityroom-351dc3ed5de980eebd79eef3b153be31)
-- macOS の対象バックエンドやネイティブプラグインによってはランナー構成の調整が必要。公開用の署名・公証は別途設定する。
+- **ゲームのバージョン**は既定で Unity の Project Settings → Player → Version。手動フォームの `player_version` で、その実行だけ上書きできる。タグ実行ではタグのバージョンを使う。上書きする場合と GitHub Release を作る場合は `1.2.3` または `1.2.3-beta.1` の形式を使う。
+- **unityroom** 用には Web Build Profile を作り、Unity プロジェクトからの相対パスを `unityroom_build_profile` に指定する。Development Build はオフ、Compression Format は Gzip、Decompression Fallback はオフ。 [unityroom のビルド手順](https://help.unityroom.com/unityroom-351dc3ed5de980eebd79eef3b153be31)
+- **Pages** を使う場合は、リポジトリの Settings → Pages で Source を **GitHub Actions** にする。専用設定を使う場合は `pages_build_profile` に指定する。OGP は `.github/index/meta.yml` と `.github/index/icon.png` で設定する。unityroom 用と Pages 用を同時に選ぶと、それぞれの設定で WebGL をビルドする。
+- **macOS** の対象バックエンドやネイティブプラグインによってはランナー構成の調整が必要。公開用の署名・公証は別途設定する。
+
+### タグから自動配布する場合
+
+`v1.2.3` 形式のタグを push すると、`.github/project.json` の設定に従って配布する。既定は Windows の GitHub Release のみ。WebGL だけの作品なら `release_windows_on_tag` を `false`、`deploy_pages_on_release` を `true` にする。どちらも `false` ならタグではビルドも配布も行わない。接尾辞付きのタグで Windows 版を出す場合はプレリリースになる。
 
 ## C# の規約とエディター設定
 
@@ -38,4 +45,4 @@ Unity をサブフォルダーに置き、独自 asmdef から IDE プロジェ�
 
 ## ワークフローの構成
 
-`prepare-build.yml` がプロジェクト設定とバージョンを解決し、`build-unity.yml` が Unity をビルドして成果物を渡す。配布が必要な入口から `create-installer.yml`、`deploy-webgl.yml`、`notify-discord.yml` を呼ぶ。
+`unity.yml` が手動実行とタグ実行の入口。選択とプロジェクト設定を確認し、一覧で `Internal -` が付いたワークフローを呼ぶ。Unity のセットアップとビルド手順は `.github/actions/build-unity/action.yml` で共有する。

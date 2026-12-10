@@ -8,5 +8,6 @@
   "workflow_display_name": "My Game",
   "unityroom_build_profile": "",
   "pages_build_profile": "",
-  "deploy_pages_on_release": true
+  "release_windows_on_tag": true,
+  "deploy_pages_on_release": false
 }

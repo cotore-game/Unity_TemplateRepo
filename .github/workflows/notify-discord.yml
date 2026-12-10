@@ -1,4 +1,4 @@
-name: Discord Notification
+name: Internal - Discord Notification
 
 on:
   workflow_call:

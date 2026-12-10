@@ -1,0 +1,205 @@
+name: '▶ START HERE - Unity Build & Publish'
+run-name: ${{ github.event_name == 'push' && format('Unity release {0}', github.ref_name) || format('Unity | Windows {0} | WebGL {1} | macOS {2} | Checks {3}', inputs.windows, inputs.webgl, inputs.macos, inputs.check_project) }}
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: 'Windows output'
+        type: choice
+        default: Skip
+        options:
+          - Skip
+          - ZIP
+          - ZIP and Installer
+          - GitHub Release - Draft
+          - GitHub Release - Publish
+          - GitHub Release - Pre-release
+      webgl:
+        description: 'WebGL output'
+        type: choice
+        default: Skip
+        options:
+          - Skip
+          - Download for unityroom
+          - Deploy to GitHub Pages
+          - Download for unityroom and Deploy to Pages
+      macos:
+        description: 'Download macOS build'
+        type: boolean
+        default: false
+      check_project:
+        description: 'Check Unity metadata and C# style'
+        type: boolean
+        default: false
+      unity_version:
+        description: 'Unity Editor override (blank uses ProjectVersion.txt)'
+        type: string
+      player_version:
+        description: 'Player version override (blank uses Unity Player Settings)'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Read settings and plan selected outputs
+    runs-on: ubuntu-latest
+    outputs:
+      project_path: ${{ steps.plan.outputs.project_path }}
+      unity_version: ${{ steps.plan.outputs.unity_version }}
+      player_version: ${{ steps.plan.outputs.player_version }}
+      version_override: ${{ steps.plan.outputs.version_override }}
+      artifact_version: ${{ steps.plan.outputs.artifact_version }}
+      app_name: ${{ steps.plan.outputs.app_name }}
+      app_exe_name: ${{ steps.plan.outputs.app_exe_name }}
+      app_id: ${{ steps.plan.outputs.app_id }}
+      app_publisher: ${{ steps.plan.outputs.app_publisher }}
+      system_requirements: ${{ steps.plan.outputs.system_requirements }}
+      workflow_display_name: ${{ steps.plan.outputs.workflow_display_name }}
+      unityroom_build_profile: ${{ steps.plan.outputs.unityroom_build_profile }}
+      pages_build_profile: ${{ steps.plan.outputs.pages_build_profile }}
+      windows: ${{ steps.plan.outputs.windows }}
+      installer: ${{ steps.plan.outputs.installer }}
+      release_type: ${{ steps.plan.outputs.release_type }}
+      unityroom: ${{ steps.plan.outputs.unityroom }}
+      pages: ${{ steps.plan.outputs.pages }}
+      macos: ${{ steps.plan.outputs.macos }}
+      check_project: ${{ steps.plan.outputs.check_project }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        name: Validate selected outputs and versions
+        env:
+          WINDOWS_MODE: ${{ inputs.windows }}
+          WEBGL_MODE: ${{ inputs.webgl }}
+          MACOS: ${{ inputs.macos }}
+          CHECK_PROJECT: ${{ inputs.check_project }}
+          EDITOR_OVERRIDE: ${{ inputs.unity_version }}
+          VERSION_OVERRIDE: ${{ inputs.player_version }}
+        run: python3 .github/scripts/project-config.py
+
+  check:
+    needs: plan
+    if: needs.plan.outputs.check_project == 'true'
+    uses: ./.github/workflows/check-project.yml
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
+    uses: ./.github/workflows/build-unity.yml
+    with:
+      project-path: ${{ needs.plan.outputs.project_path }}
+      unity-version: ${{ needs.plan.outputs.unity_version }}
+      version-override: ${{ needs.plan.outputs.version_override }}
+      artifact-version: ${{ needs.plan.outputs.artifact_version }}
+      build-name: ${{ needs.plan.outputs.app_exe_name }}
+      target-platform: StandaloneWindows64
+      artifact-label: Windows-ZIP
+    secrets:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+
+  installer:
+    needs: [plan, windows]
+    if: needs.plan.outputs.installer == 'true'
+    uses: ./.github/workflows/create-installer.yml
+    with:
+      version: ${{ needs.plan.outputs.artifact_version }}
+      unity-artifact-name: ${{ needs.windows.outputs.artifact-name }}
+      app-name: ${{ needs.plan.outputs.app_name }}
+      app-exe-name: ${{ needs.plan.outputs.app_exe_name }}
+      app-id: ${{ needs.plan.outputs.app_id }}
+      app-publisher: ${{ needs.plan.outputs.app_publisher }}
+
+  release:
+    needs: [plan, windows, installer]
+    if: needs.plan.outputs.release_type != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.plan.outputs.player_version }}
+      app-name: ${{ needs.plan.outputs.app_name }}
+      app-exe-name: ${{ needs.plan.outputs.app_exe_name }}
+      release-type: ${{ needs.plan.outputs.release_type }}
+      system-requirements: ${{ needs.plan.outputs.system_requirements }}
+      windows-artifact: ${{ needs.windows.outputs.artifact-name }}
+      installer-artifact: ${{ needs.installer.outputs.artifact-name }}
+
+  macos:
+    needs: plan
+    if: needs.plan.outputs.macos == 'true'
+    uses: ./.github/workflows/build-unity.yml
+    with:
+      project-path: ${{ needs.plan.outputs.project_path }}
+      unity-version: ${{ needs.plan.outputs.unity_version }}
+      version-override: ${{ needs.plan.outputs.version_override }}
+      artifact-version: ${{ needs.plan.outputs.artifact_version }}
+      build-name: ${{ needs.plan.outputs.app_exe_name }}
+      target-platform: StandaloneOSX
+      artifact-label: macOS
+    secrets:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+
+  unityroom:
+    needs: plan
+    if: needs.plan.outputs.unityroom == 'true'
+    uses: ./.github/workflows/build-unity.yml
+    with:
+      project-path: ${{ needs.plan.outputs.project_path }}
+      unity-version: ${{ needs.plan.outputs.unity_version }}
+      version-override: ${{ needs.plan.outputs.version_override }}
+      artifact-version: ${{ needs.plan.outputs.artifact_version }}
+      build-name: ${{ needs.plan.outputs.app_exe_name }}
+      target-platform: WebGL
+      artifact-label: unityroom-WebGL
+      build-profile: ${{ needs.plan.outputs.unityroom_build_profile }}
+    secrets:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+
+  pages:
+    needs: plan
+    if: needs.plan.outputs.pages == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-webgl.yml
+    with:
+      project-path: ${{ needs.plan.outputs.project_path }}
+      unity-version: ${{ needs.plan.outputs.unity_version }}
+      version-override: ${{ needs.plan.outputs.version_override }}
+      build-name: ${{ needs.plan.outputs.app_exe_name }}
+      build-profile: ${{ needs.plan.outputs.pages_build_profile }}
+    secrets:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+
+  notify:
+    needs: [plan, windows, installer, release, pages]
+    if: always() && (needs.plan.outputs.release_type != '' || (github.event_name == 'push' && (needs.plan.result == 'failure' || needs.plan.outputs.pages == 'true')))
+    permissions:
+      actions: read
+    uses: ./.github/workflows/notify-discord.yml
+    with:
+      status: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+      version: ${{ needs.plan.outputs.player_version }}
+      caller-run-id: ${{ github.run_id }}
+      workflow-name: ${{ needs.plan.outputs.workflow_display_name || github.workflow }}
+      job-name: Unity Build & Publish
+      installer-artifact-name: ${{ needs.installer.outputs.artifact-name }}
+      windows-artifact-name: ${{ needs.windows.outputs.artifact-name }}
+      pages-url: ${{ needs.pages.outputs.page_url }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

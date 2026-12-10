@@ -1,0 +1,63 @@
+name: Build Unity
+description: Build a Unity project and leave the files in build/<target-platform>.
+inputs:
+  project-path:
+    description: Unity project path relative to the repository root.
+    required: true
+  unity-version:
+    description: Unity Editor version.
+    required: true
+  version-override:
+    description: Optional player version override.
+    default: ''
+  target-platform:
+    description: Unity build target.
+    required: true
+  build-name:
+    description: GameCI build name.
+    required: true
+  build-profile:
+    description: Optional Build Profile path relative to the Unity project.
+    default: ''
+  cache-variant:
+    description: Distinguish Library caches for different build profiles.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check selected Build Profile
+      if: inputs.build-profile != ''
+      shell: bash
+      env:
+        PROJECT_PATH: ${{ inputs.project-path }}
+        BUILD_PROFILE: ${{ inputs.build-profile }}
+      run: |
+        if [[ ! -f "$PROJECT_PATH/$BUILD_PROFILE" ]]; then
+          echo "::error::Build Profile file not found. Check .github/project.json."
+          exit 1
+        fi
+
+    - name: Cache Library
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.project-path }}/Library
+        key: Library-${{ runner.os }}-${{ inputs.unity-version }}-${{ inputs.target-platform }}-${{ inputs.cache-variant }}-${{ hashFiles(format('{0}/Packages/manifest.json', inputs.project-path), format('{0}/Packages/packages-lock.json', inputs.project-path), format('{0}/{1}', inputs.project-path, inputs.build-profile || 'ProjectSettings/ProjectSettings.asset')) }}
+        restore-keys: Library-${{ runner.os }}-${{ inputs.unity-version }}-${{ inputs.target-platform }}-${{ inputs.cache-variant }}-
+
+    - name: Free disk space
+      uses: jlumbroso/free-disk-space@v1.3.1
+      with:
+        swap-storage: true
+        dotnet: true
+
+    - name: Build Unity project
+      uses: game-ci/unity-builder@v4
+      with:
+        projectPath: ${{ inputs.project-path }}
+        unityVersion: ${{ inputs.unity-version }}
+        versioning: ${{ inputs.version-override != '' && 'Custom' || 'None' }}
+        version: ${{ inputs.version-override }}
+        buildProfile: ${{ inputs.build-profile }}
+        buildName: ${{ inputs.build-name }}
+        targetPlatform: ${{ inputs.target-platform }}

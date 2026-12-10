@@ -1,4 +1,4 @@
-name: Build Unity Project
+name: Internal - Package Unity Downloads
 
 on:
   workflow_call:
@@ -12,18 +12,18 @@ on:
       version-override:
         type: string
         default: ''
-      artifact-version:
-        required: true
-        type: string
-      target-platform:
-        required: true
-        type: string
       build-name:
         required: true
         type: string
       build-profile:
         type: string
         default: ''
+      artifact-version:
+        required: true
+        type: string
+      target-platform:
+        required: true
+        type: string
       artifact-label:
         required: true
         type: string
@@ -43,11 +43,11 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ inputs.target-platform }}
+    name: Build and package ${{ inputs.target-platform }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
-      artifact-name: ${{ steps.upload.outputs.artifact-name }}
+      artifact-name: ${{ steps.package.outputs.artifact-name }}
     env:
       BUILD_PATH: build/${{ inputs.target-platform }}
     steps:
@@ -55,66 +55,63 @@ jobs:
         with:
           lfs: true
 
-      - name: Check selected Build Profile
-        if: inputs.build-profile != ''
-        env:
-          PROJECT_PATH: ${{ inputs.project-path }}
-          BUILD_PROFILE: ${{ inputs.build-profile }}
-        run: |
-          if [[ ! -f "$PROJECT_PATH/$BUILD_PROFILE" ]]; then
-            echo "::error::Build Profile file not found. Check .github/project.json."
-            exit 1
-          fi
-
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ inputs.project-path }}/Library
-          key: Library-${{ runner.os }}-${{ inputs.unity-version }}-${{ inputs.target-platform }}-${{ inputs.artifact-label }}-${{ hashFiles(format('{0}/Packages/manifest.json', inputs.project-path), format('{0}/Packages/packages-lock.json', inputs.project-path)) }}
-          restore-keys: Library-${{ runner.os }}-${{ inputs.unity-version }}-${{ inputs.target-platform }}-${{ inputs.artifact-label }}-
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          swap-storage: true
-          dotnet: true
-
-      - name: Build Unity project
-        uses: game-ci/unity-builder@v4
+      - name: Build Unity
+        uses: ./.github/actions/build-unity
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
-          projectPath: ${{ inputs.project-path }}
-          unityVersion: ${{ inputs.unity-version }}
-          versioning: ${{ inputs.version-override != '' && 'Custom' || 'None' }}
-          version: ${{ inputs.version-override }}
-          buildProfile: ${{ inputs.build-profile }}
-          buildName: ${{ inputs.build-name }}
-          targetPlatform: ${{ inputs.target-platform }}
+          project-path: ${{ inputs.project-path }}
+          unity-version: ${{ inputs.unity-version }}
+          version-override: ${{ inputs.version-override }}
+          target-platform: ${{ inputs.target-platform }}
+          build-name: ${{ inputs.build-name }}
+          build-profile: ${{ inputs.build-profile }}
+          cache-variant: ${{ inputs.artifact-label }}
 
       - name: Clean Windows distribution
         if: inputs.target-platform == 'StandaloneWindows64'
         shell: pwsh
         run: ./.github/scripts/cleanup-build.ps1 -BuildPath $env:BUILD_PATH
 
-      # macOS のアプリバンドル内の権限とリンクをアーカイブで保持する。
-      - name: Archive macOS app
-        if: inputs.target-platform == 'StandaloneOSX'
-        run: tar -czf macOS.tar.gz -C "$BUILD_PATH" .
-
-      - name: Name build artifact
-        id: upload
+      - name: Package download
+        id: package
         env:
-          ARTIFACT_LABEL: ${{ inputs.artifact-label }}
-          ARTIFACT_VERSION: ${{ inputs.artifact-version }}
-        run: echo "artifact-name=$ARTIFACT_LABEL-$ARTIFACT_VERSION" >> "$GITHUB_OUTPUT"
+          BUILD_NAME: ${{ inputs.build-name }}
+          VERSION: ${{ inputs.artifact-version }}
+          TARGET: ${{ inputs.target-platform }}
+          LABEL: ${{ inputs.artifact-label }}
+        run: |
+          mkdir -p dist
+          case "$TARGET" in
+            StandaloneWindows64)
+              package="$PWD/dist/$BUILD_NAME-v$VERSION-Windows.zip"
+              (cd "$BUILD_PATH" && zip -qr "$package" .)
+              ;;
+            StandaloneOSX)
+              # macOS のアプリバンドル内の権限とリンクをアーカイブで保持する。
+              package="dist/macOS.tar.gz"
+              tar -czf "$package" -C "$BUILD_PATH" .
+              ;;
+            WebGL) package="$BUILD_PATH" ;;
+          esac
+          {
+            echo "artifact-name=$LABEL-$VERSION"
+            echo "artifact-path=$package"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Upload build artifact
+      - name: Upload downloadable artifact
+        id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.upload.outputs.artifact-name }}
-          path: ${{ inputs.target-platform == 'StandaloneOSX' && 'macOS.tar.gz' || env.BUILD_PATH }}
+          name: ${{ steps.package.outputs.artifact-name }}
+          path: ${{ steps.package.outputs.artifact-path }}
           if-no-files-found: error
           retention-days: 14
+
+      - name: Show download link
+        env:
+          ARTIFACT: ${{ steps.package.outputs.artifact-name }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: echo "Download [$ARTIFACT]($URL)" >> "$GITHUB_STEP_SUMMARY"
