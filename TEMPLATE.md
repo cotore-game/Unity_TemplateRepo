@@ -1,138 +1,41 @@
-# Unity リリース自動化テンプレート
+# Unity 向け GitHub Actions テンプレート
 
-Unity プロジェクトの Windows ビルド・インストーラー作成・WebGL デプロイ・Discord 通知を自動化する GitHub Actions テンプレートです。
+## 初期設定
 
-## ディレクトリ構成
+1. Unity プロジェクトをリポジトリ直下に置く。サブフォルダーを使う場合は、`.github/project.json` の `unity_project_path` に相対パスを指定する。
+2. `app_name`（表示名）、`app_exe_name`（拡張子なしの ASCII 実行ファイル名）、`app_id`（インストール先名）、`app_publisher`（発行者）を設定する。Discord の見出しは `workflow_display_name`。
+3. Git LFS をセットアップし、Actions Secrets に `UNITY_EMAIL`、`UNITY_PASSWORD`、`UNITY_LICENSE` を登録する。Discord を使う場合は `DISCORD_WEBHOOK_URL` も登録する。
 
-```
-.github/
-├── project.yml                    # プロジェクト設定（ここだけ編集してください）
-├── index/
-│   ├── meta.yml                   # WebGL PagesのOGP設定
-│   └── icon.png                   # OGP・favicon用画像
-├── inno/
-│   └── installer.iss.template     # Inno Setupスクリプトテンプレート
-├── scripts/
-│   ├── cleanup-build.ps1          # ビルド成果物の不要フォルダ削除
-│   ├── generate-iss.ps1           # .issファイル生成
-│   └── inject-ogp.py              # index.htmlへのOGP タグ注入
-└── workflows/
-    ├── release.yml                # メインワークフロー
-    ├── build-unity.yml            # Unityビルド（再利用）
-    ├── create-installer.yml       # Inno Setupインストーラー作成（再利用）
-    ├── deploy-webgl.yml           # GitHub Pagesデプロイ（再利用）
-    └── notify-discord.yml         # Discord 通知（再利用）
-```
+Pages を使う場合は、リポジトリの Settings → Pages で Source を **GitHub Actions** にする。タグからの Pages 配布を停止する場合は `deploy_pages_on_release` を `false` にする。手動の Pages 配布は引き続き使える。OGP は `.github/index/meta.yml` と `.github/index/icon.png` で設定する。
 
----
+以前のテンプレートから移行する場合は、`.github/project.yml` の設定値を `.github/project.json` に移す。
 
-## セットアップ
+## Actions の使い方
 
-### 1. プロジェクト設定
-
-リリースに関する基本設定は `.github/project.yml` へまとめています。
-
-```yaml
-# 表示名（スタートメニュー・通知）日本語可
-app_name: "My Game"
-# 実行ファイル名（.exe なし・ASCII文字のみ）
-app_exe_name: "MyGame"
-# インストール先フォルダ名・レジストリキー（ASCII文字のみ）
-app_id: "MyGame"
-# パブリッシャー名
-app_publisher: "your-org"
-# 要件
-system_requirements: "Windows 10 / 11 (64-bit)"
-# Discord 通知の見出し
-workflow_display_name: "My Game"
-```
-
-> `app_name` には日本語を使えます。インストーラーのスタートメニュー・ショートカット表示名に使われます（例：表示名 `サンプルゲーム`、実行ファイル `SampleGame.exe`）。
-> `app_exe_name` は ASCII のみにしてください。
-
-### 2. GitHub Secrets の設定
-
-リポジトリの Settings → Secrets and variables → Actions に以下を追加します。
-
-| Secret 名 | 必須 | 内容 |
-|---|---|---|
-| `UNITY_EMAIL` | ◯ | Unity アカウントのメールアドレス |
-| `UNITY_PASSWORD` | ◯ | Unity アカウントのパスワード |
-| `UNITY_LICENSE` | ◯ | Unity ライセンスファイルの内容（`.ulf` の中身） |
-| `DISCORD_WEBHOOK_URL` | － | Discord の Webhook URL（未設定なら通知をスキップ） |
-
-### 3. GitHub Pages の有効化（WebGL デプロイを使う場合）
-
-リポジトリの Settings → Pages → Source を **GitHub Actions** に設定します。
-
-### 4. OGP 設定（WebGL デプロイを使う場合）
-
-`.github/index/meta.yml` を編集します。
-
-```yaml
-enabled: true
-title: "ゲームタイトル"
-description: "ゲームの説明文"
-icon: true
-icon_file: "icon.png" # .github/index/ に画像を置く
-# theme_color: "#1a1a2e" # ブラウザのテーマカラー（任意）
-```
-
-`meta.yml` が存在しない、または `enabled: false` の場合は OGP 注入をスキップします。
-
----
-
-## 使い方
-
-### タグをプッシュして自動リリース
-
-`v` から始まるタグをプッシュすると、Windows・WebGL 両方をビルドして GitHub Release を作成し、GitHub Pages にデプロイします。
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-タグ名に `alpha` / `beta` / `rc` が含まれる場合は自動的に Pre-release 扱いになります。
-
-```bash
-git tag v1.0.0-beta
-git push origin v1.0.0-beta
-```
-
-### 手動実行（workflow_dispatch）
-
-Actions タブ → **Build & Release** → **Run workflow** から実行できます。ビルドターゲットやリリース設定を個別に選択できます。
-
-| 項目 | 説明 |
+| ワークフロー | 操作と結果 |
 |---|---|
-| Version | バージョン番号（例：`1.0.0`） |
-| Build for Windows | Windows ビルドを行うか |
-| Build for WebGL | WebGL ビルドを行うか |
-| Create GitHub Release | GitHub Release を作成するか（Windows ビルド必須） |
-| Deploy WebGL to GitHub Pages | GitHub Pages にデプロイするか（WebGL ビルド必須） |
-| Create as draft release | ドラフトとして作成するか |
-| Mark as pre-release | Pre-release としてマークするか |
+| **Build for Download** | Windows、unityroom 用 WebGL、macOS から選ぶ。公開処理は行わず、実行画面の Artifacts から取得する。macOS は中の `macOS.tar.gz` も展開する。 |
+| **Deploy to GitHub Pages** | 配信したいブランチで手動実行する。WebGL をビルドし、Summary に公開 URL を表示する。 |
+| **Publish GitHub Release** | `v1.2.3` 形式のタグを push するか、手動実行で公開状態を選ぶ。Windows のインストーラーと ZIP を配布する。タグに接尾辞がある場合はプレリリースにする。 |
+| **Check Project** | PR または手動実行で、Unity の JSON・バージョン・meta・GUID と C# の書式・規約を検査する。 |
 
----
+- **Unity Editor バージョン**は既定で `ProjectSettings/ProjectVersion.txt`。手動フォームの `unity_version` で、その実行だけ上書きできる。
+- **ゲームのバージョン**は既定で Unity の Project Settings → Player → Version。手動フォームの `player_version` で、その実行だけ上書きできる。タグ実行ではタグのバージョンを使う。明示する場合と GitHub Release を作る場合は `1.2.3` または `1.2.3-beta.1` の形式を使う。
+- **unityroom** は専用の Web Build Profile を Unity で作り、Unity プロジェクトからの相対パスを `unityroom_build_profile` に指定する。Development Build はオフ、Compression Format は Gzip、Decompression Fallback はオフ。Pages でも専用設定を使う場合は `pages_build_profile` に指定する。 [unityroom のビルド手順](https://help.unityroom.com/unityroom-351dc3ed5de980eebd79eef3b153be31)
+- macOS の対象バックエンドやネイティブプラグインによってはランナー構成の調整が必要。公開用の署名・公証は別途設定する。
 
-## リリース成果物
+## C# の規約とエディター設定
 
-Windows ビルド時に以下が生成されます。
+規則の正本は [`.editorconfig`](.editorconfig)。Allman、波括弧、アクセス修飾子、組み込み型、命名の設定に診断 ID と説明を付けている。VS Code では Microsoft の C# 拡張を使い、Unity からプロジェクトファイルを生成して Unity プロジェクトを開くと、Roslyn が規則を読み込む。Visual Studio や Rider でも同じファイルを参照する。
 
-| ファイル | 内容 |
-|---|---|
-| `{app_exe_name}-Setup-v{version}.exe` | Inno Setup インストーラー（推奨） |
-| `{app_exe_name}-v{version}-Windows.zip` | ポータブル版（ZIP） |
+CI は Unity の `Assets/` にある C# の書式と、IDE0011・IDE0040・IDE0049・IDE1006 を検査する。同梱パッケージや生成コードは対象外。プロジェクト固有の除外は `.editorconfig` と `.github/style/CodeStyle.csproj` で指定できる。型解決を伴う Unity のコンパイルはビルドワークフローで行う。C# 規約の CI は Unity ライセンスなしで動く。
 
----
+## Git の設定
 
-## 注意事項
+テキストは LF に統一する。`.bat` と `.cmd` の作業ツリーは CRLF。フォントは配置先にかかわらず拡張子で LFS に割り当て、`.meta` とライセンス文書は通常の Git で管理する。TextMesh Pro の同梱資産は GitHub の言語統計から外す。
 
-### Unity の Build Name
+Unity をサブフォルダーに置き、独自 asmdef から IDE プロジェクトが生成される場合は、その Unity フォルダー内の `.gitignore` に生成される `.csproj`・`.sln` の除外を追加できる。
 
-`project.yml` の `app_exe_name` は Unity プロジェクトの **Build Name**（Game-CI の `buildName` オプション）と一致させてください。Unity エディターの Build Settings の Product Name ではありません。
+## ワークフローの構成
 
-### cleanup-build.ps1
-
-`Build & Release` ワークフローのインストーラー作成前に、開発用途のみのフォルダ（`DoNotShip` など）を削除するスクリプトです。必要に応じて削除対象を追加してください。
+`prepare-build.yml` がプロジェクト設定とバージョンを解決し、`build-unity.yml` が Unity をビルドして成果物を渡す。配布が必要な入口から `create-installer.yml`、`deploy-webgl.yml`、`notify-discord.yml` を呼ぶ。
