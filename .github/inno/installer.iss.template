@@ -1,6 +1,6 @@
 ; =============================================================================
-; Inno Setup Installer Script Template
-; Generated automatically by GitHub Actions. Do not edit directly.
+; Inno Setup 用インストーラースクリプトの雛形
+; GitHub Actions がこの雛形からスクリプトを生成する。変更は .github/inno/installer.iss.template に加える。
 ; =============================================================================
 #pragma encoding "UTF-8"
 

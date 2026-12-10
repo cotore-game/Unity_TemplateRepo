@@ -54,11 +54,6 @@ jobs:
           name: ${{ inputs.unity-artifact-name }}
           path: build/StandaloneWindows64/
 
-      - name: Cleanup Development-Only Folders
-        shell: powershell
-        run: |
-          .github/scripts/cleanup-build.ps1 -BuildPath "build/StandaloneWindows64"
-
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup -y --no-progress
@@ -66,6 +61,7 @@ jobs:
       - name: Generate Installer Script from Template
         shell: powershell
         env:
+          VERSION: ${{ inputs.version }}
           APP_NAME: ${{ inputs.app-name }}
           APP_EXE_NAME: ${{ inputs.app-exe-name }}
           APP_ID: ${{ inputs.app-id }}
@@ -73,7 +69,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path installer | Out-Null
           .github/scripts/generate-iss.ps1 `
-            -Version "${{ inputs.version }}" `
+            -Version "$env:VERSION" `
             -RepoUrl "https://github.com/${{ github.repository }}" `
             -AppName "$env:APP_NAME" `
             -AppExeName "$env:APP_EXE_NAME" `
@@ -93,11 +89,15 @@ jobs:
       - name: Set Output
         id: set-output
         shell: bash
-        run: |
-          echo "installer-name=${{ inputs.app-exe-name }}-Setup-v${{ inputs.version }}.exe" >> $GITHUB_OUTPUT
+        env:
+          APP_EXE_NAME: ${{ inputs.app-exe-name }}
+          VERSION: ${{ inputs.version }}
+        run: echo "installer-name=$APP_EXE_NAME-Setup-v$VERSION.exe" >> "$GITHUB_OUTPUT"
 
       - name: Upload Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: installer-v${{ inputs.version }}
           path: installer/
+          if-no-files-found: error
+          retention-days: 14

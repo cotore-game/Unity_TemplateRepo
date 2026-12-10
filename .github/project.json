@@ -1,0 +1,12 @@
+{
+  "unity_project_path": ".",
+  "app_name": "My Game",
+  "app_exe_name": "MyGame",
+  "app_id": "MyGame",
+  "app_publisher": "your-org",
+  "system_requirements": "Windows 10 / 11 (64-bit)",
+  "workflow_display_name": "My Game",
+  "unityroom_build_profile": "",
+  "pages_build_profile": "",
+  "deploy_pages_on_release": true
+}

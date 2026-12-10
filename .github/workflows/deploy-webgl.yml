@@ -3,11 +3,6 @@ name: Deploy WebGL to GitHub Pages
 on:
   workflow_call:
     inputs:
-      version:
-        description: 'Build version (Optional, for logging)'
-        required: false
-        type: string
-        default: ''
       unity-artifact-name:
         description: 'Unity build artifact name to download'
         required: true
@@ -22,7 +17,12 @@ jobs:
     name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
 
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+
     permissions:
+      contents: read
       pages: write
       id-token: write
 
@@ -44,20 +44,18 @@ jobs:
           path: build/WebGL
 
       - name: Locate WebGL Build Root
-        id: locate
         run: |
-          INDEX=$(find build/WebGL -name "index.html" | head -n 1)
-          if [ -z "$INDEX" ]; then
-            echo "Error: index.html not found"
-            find build/WebGL -type f | head -30
-            exit 1
+          if [[ -f build/WebGL/index.html ]]; then
+            mv build/WebGL pages-root
+          else
+            shopt -s nullglob
+            indexes=(build/WebGL/*/index.html)
+            if [[ ${#indexes[@]} != 1 ]]; then
+              echo "::error::Expected one WebGL build root containing index.html."
+              exit 1
+            fi
+            mv "$(dirname "${indexes[0]}")" pages-root
           fi
-          BUILD_ROOT=$(dirname "$INDEX")
-          echo "build_root=${BUILD_ROOT}" >> $GITHUB_OUTPUT
-          echo "WebGL build root: ${BUILD_ROOT}"
-
-      - name: Move WebGL Root to pages-root
-        run: mv "${{ steps.locate.outputs.build_root }}" pages-root
 
       - name: Inject OGP Meta Tags
         run: |
@@ -79,3 +77,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Show Pages URL
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: echo "Published to $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"

@@ -1,20 +1,20 @@
-# GitHub Pages OGP & Meta Tags Configuration
-# Expected location: .github/index/meta.yml
+# GitHub Pages の OGP・メタタグ設定
+# 配置先は .github/index/meta.yml。
 
-# Set to false to disable OGP injection entirely
+# false にすると OGP タグを追加しない。
 enabled: false
 
-# Page title (og:title / twitter:title)
+# ページのタイトル（og:title / twitter:title）
 title: "Page Title"
 
-# Page description (description / og:description / twitter:description)
+# ページの説明（description / og:description / twitter:description）
 description: "Page description goes here."
 
-# Toggle icon and OGP image embedding
+# ファビコンと OGP 画像を追加するかどうか。
 icon: true
 
-# Target image filename located in the same directory (.github/index/)
+# .github/index/ に置く画像のファイル名。
 icon_file: "icon.png"
 
-# Browser theme color
+# ブラウザーのテーマ色。
 # theme_color: "#1a1a2e"
