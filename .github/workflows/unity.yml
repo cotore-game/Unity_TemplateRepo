@@ -71,7 +71,7 @@ jobs:
       macos: ${{ steps.plan.outputs.macos }}
       check_project: ${{ steps.plan.outputs.check_project }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: plan
         name: Validate selected outputs and versions
         env:
