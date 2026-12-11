@@ -1,5 +1,9 @@
 # Unity 向け GitHub Actions テンプレート
 
+> [!WARNING]
+> このテンプレートリポジトリは SHA-1 形式です。GitHub の **Use this template** から作成するリポジトリには SHA-1 を選んでください。
+> SHA-256 で作成する場合は [Unity_TemplateRepo_SHA256](https://github.com/cotore-game/Unity_TemplateRepo_SHA256) を使ってください。
+
 ## 初期設定
 
 1. Unity プロジェクトをリポジトリ直下に置く。サブフォルダーを使う場合は、`.github/project.json` の `unity_project_path` に相対パスを指定する。
@@ -7,10 +11,6 @@
 3. Git LFS をセットアップし、Actions Secrets に `UNITY_EMAIL`、`UNITY_PASSWORD`、`UNITY_LICENSE` を登録する。Discord を使う場合は `DISCORD_WEBHOOK_URL` も登録する。
 
 以前のテンプレートから移行する場合は、`.github/project.yml` の設定値を `.github/project.json` に移す。
-
-### Git のハッシュ方式
-
-Actions のチェックアウトは SHA-1 と SHA-256 の両方のリポジトリに対応する。SHA-256 の新規リポジトリを作る場合は、GitHub の作成画面で SHA-256 を選び、Git 2.41 以降でクローンする。既存の SHA-1 の履歴はそのまま push できない。ファイル一式を作成先へコピーし、新しくコミットする。 [GitHub の SHA-256 リポジトリ仕様](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-sha-256-repositories)
 
 ## Actions の使い方
 
